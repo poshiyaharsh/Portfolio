@@ -299,7 +299,7 @@ function App() {
           animate={{ scale: [0.8, 1.05, 0.8], opacity: [0.7, 1, 0.7] }}
           transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
         />
-        <p>Loading futuristic portfolio...</p>
+        <p>Loading Harsh's portfolio...</p>
       </div>
     );
   }
