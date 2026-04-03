@@ -18,6 +18,39 @@ import {
   X,
 } from 'lucide-react';
 
+const githubStatsSources = [
+  'https://github-readme-stats.vercel.app/api?username=poshiyaharsh&show_icons=true&hide_border=true&theme=transparent&hide_rank=true',
+  'https://github-profile-summary-cards.vercel.app/api/cards/stats?username=poshiyaharsh&theme=github',
+];
+
+const githubStreakSources = [
+  'https://github-readme-streak-stats.herokuapp.com/?user=poshiyaharsh&hide_border=true&background=00000000',
+  'https://streak-stats.demolab.com?user=poshiyaharsh&hide_border=true&background=00000000',
+];
+
+function ResilientImage({ sources, alt }) {
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const [isFailed, setIsFailed] = useState(false);
+
+  const handleError = () => {
+    if (sourceIndex < sources.length - 1) {
+      setSourceIndex((prev) => prev + 1);
+    } else {
+      setIsFailed(true);
+    }
+  };
+
+  if (isFailed) {
+    return (
+      <div className="github-fallback" role="img" aria-label={alt}>
+        Unable to load this GitHub card right now.
+      </div>
+    );
+  }
+
+  return <img src={sources[sourceIndex]} alt={alt} loading="lazy" onError={handleError} />;
+}
+
 const navItems = [
   { id: 'home', label: 'Home' },
   { id: 'about', label: 'About' },
@@ -556,16 +589,8 @@ function App() {
             </div>
 
             <div className="github-stats-grid">
-              <img
-                src="https://github-readme-stats.vercel.app/api?username=poshiyaharsh&show_icons=true&hide_border=true&theme=transparent&hide_rank=true"
-                alt="GitHub profile statistics"
-                loading="lazy"
-              />
-              <img
-                src="https://github-readme-streak-stats.herokuapp.com/?user=poshiyaharsh&hide_border=true&background=00000000"
-                alt="GitHub contribution streak"
-                loading="lazy"
-              />
+              <ResilientImage sources={githubStatsSources} alt="GitHub profile statistics" />
+              <ResilientImage sources={githubStreakSources} alt="GitHub contribution streak" />
             </div>
           </motion.div>
         </section>
