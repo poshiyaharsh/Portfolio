@@ -1,112 +1,36 @@
-# Harsh Poshiya Portfolio
+# Harsh Poshiya — Portfolio 2.0
 
-A modern, responsive, futuristic portfolio website for Harsh Poshiya built with React and Vite.
+Cinematic, intelligent personal brand platform for **Harsh Poshiya** (`harshposhiya.tech`), built with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS v4**, and an **FFmpeg + HTML5 Canvas** scroll-controlled hero engine.
 
-## Live Features
+## Features
 
-- Clean glassmorphism UI with light-first gradients and soft shadows
-- Fully responsive layout for mobile, tablet, and desktop
-- Sticky navigation with smooth scrolling
-- Hero section with animated typing effect
-- Skills section with animated progress bars
-- Experience, projects, education, certifications, and testimonials sections
-- Contact section with validation-enabled form
-- Dark mode toggle
-- Loading animation and section reveal transitions
-- SEO-friendly metadata in the root HTML file
+- **Cinematic Scroll-Controlled Hero:** 90-frame WebP image sequence (`desktop` & `mobile`) driven by `requestAnimationFrame` with forward/reverse scroll playback, progressive keyframe-first preloading, and `prefers-reduced-motion` fallback.
+- **Project Explorer & Case Studies:** Filterable `/projects` catalog and static-generated `/projects/[slug]` case studies for *KrishiSetu AI*, *StackDoctor*, *Hackathon Idea Generator Agent*, *StayHive*, *Clutch*, *Moonshine & Money*, and more.
+- **Native GitHub & npm Telemetry:** Server-cached GitHub API + `@harshposhiya/stackdoctor` npm metrics on `/github` with last-known-good fallback.
+- **Interactive Skills & Developer Lab:** Project-linked `SkillsEcosystem`, simulated CLI (`DeveloperTerminal`), and verified RAG assistant (*Ask Harsh's Portfolio*) on `/lab`.
+- **Command Palette (`Ctrl+K` / `Cmd+K`) & Theme Switcher:** Instant search across routes, projects, and actions with Dark/Light mode support.
+- **Recruiter Mode & Contact Pipeline:** Printable HTML + PDF resume on `/resume` and Zod-validated `/api/contact` endpoint with honeypot and rate limiting.
 
-## Projects Section (GitHub Sync)
-
-The Projects section is synced from public repositories of:
-
-- https://github.com/poshiyaharsh
-
-Behavior:
-
-- Shows 3 projects by default
-- Includes a "More Projects" button to expand and show all repositories
-- Includes a "Show Less" state to collapse back to 3 projects
-- Uses fallback local project cards if GitHub API is unavailable
-
-## Tech Stack
-
-- React 18
-- Vite 5
-- Framer Motion
-- Lucide React
-- Plain CSS (custom responsive styling)
-
-## Folder Structure
-
-```text
-Portfolio/
-	public/
-		Harsh-Poshiya-Resume.pdf
-	src/
-		App.jsx
-		index.css
-		main.jsx
-	index.html
-	package.json
-	vite.config.js
-	README.md
-```
-
-## Getting Started
-
-### 1. Install dependencies
+## Local Development
 
 ```bash
 npm install
-```
-
-### 2. Start development server
-
-```bash
+cp .env.example .env.local
 npm run dev
 ```
 
-### 3. Build for production
+## Verification Commands
 
 ```bash
+npm run typecheck
+npm run test
 npm run build
 ```
 
-### 4. Preview production build
+## Hero Frame Pipeline
+
+To regenerate the scroll-controlled WebP sequence from a new 16:9 portrait video:
 
 ```bash
-npm run preview
+node scripts/process-hero-frames.mjs path/to/portrait-video.mp4 18
 ```
-
-## Deployment
-
-This project is ready for Netlify and Vercel.
-
-### Netlify
-
-- Build command: npm run build
-- Publish directory: dist
-
-### Vercel
-
-- Framework preset: Vite
-- Build command: npm run build
-- Output directory: dist
-
-## Resume Download
-
-The resume download button points to:
-
-- /Harsh-Poshiya-Resume.pdf
-
-Replace the placeholder file in public with your final resume PDF and keep the same filename.
-
-## Customization Notes
-
-- Main content and sections: src/App.jsx
-- Full styling and responsive rules: src/index.css
-- SEO title and meta tags: index.html
-
-## License
-
-This project is for personal portfolio use.
