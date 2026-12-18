@@ -1,0 +1,17 @@
+{
+  "totalFrames": 90,
+  "fps": 18,
+  "format": "webp",
+  "desktop": {
+    "width": 1280,
+    "height": 720,
+    "frameUrlPattern": "/hero-frames/desktop/frame-{index}.webp"
+  },
+  "mobile": {
+    "width": 720,
+    "height": 405,
+    "frameUrlPattern": "/hero-frames/mobile/frame-{index}.webp"
+  },
+  "posterUrl": "/hero-frames/poster.webp",
+  "generatedAt": "2026-12-18T11:07:03.155Z"
+}
