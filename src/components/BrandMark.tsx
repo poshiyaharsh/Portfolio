@@ -44,7 +44,7 @@ export function BrandMark({ className = '', showWordmark = true }: BrandMarkProp
         <circle cx="26.5" cy="24.5" r="1.75" fill="#64E9EE" />
       </svg>
       {showWordmark && (
-        <span className="font-semibold tracking-tight text-sm sm:text-base text-[var(--text-primary)]">
+        <span className="font-semibold tracking-tight text-sm sm:text-base text-[var(--text-primary)] whitespace-nowrap">
           Harsh Poshiya<span className="text-[var(--accent-primary)]">.</span>
         </span>
       )}

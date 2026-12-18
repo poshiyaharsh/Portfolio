@@ -1,41 +1,89 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-type Theme = 'dark' | 'light';
+export type ThemePreference = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
+
+const STORAGE_KEY = 'harsh-portfolio-theme';
+const LEGACY_STORAGE_KEY = 'hp-theme';
 
 interface ThemeContextValue {
-  theme: Theme;
+  theme: ResolvedTheme;
+  preference: ThemePreference;
   toggleTheme: () => void;
-  setTheme: (theme: Theme) => void;
+  setTheme: (next: ThemePreference) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === 'undefined') return 'dark';
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function applyRootTheme(resolved: ResolvedTheme) {
+  const root = document.documentElement;
+  root.setAttribute('data-theme', resolved);
+  root.classList.toggle('dark', resolved === 'dark');
+  root.style.colorScheme = resolved;
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('dark');
+  const [preference, setPreference] = useState<ThemePreference>('dark');
+  const [theme, setResolvedTheme] = useState<ResolvedTheme>('dark');
 
   useEffect(() => {
-    const stored = window.localStorage.getItem('hp-theme') as Theme | null;
-    const initial: Theme = stored === 'light' ? 'light' : 'dark';
-    setThemeState(initial);
-    document.documentElement.setAttribute('data-theme', initial);
-    document.documentElement.classList.toggle('dark', initial === 'dark');
+    let saved: string | null = null;
+    try {
+      saved =
+        window.localStorage.getItem(STORAGE_KEY) ??
+        window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    } catch {
+      saved = null;
+    }
+
+    const initialPref: ThemePreference =
+      saved === 'light' || saved === 'dark' || saved === 'system' ? saved : 'dark';
+    const initialResolved: ResolvedTheme =
+      initialPref === 'system' ? getSystemTheme() : initialPref;
+
+    setPreference(initialPref);
+    setResolvedTheme(initialResolved);
+    applyRootTheme(initialResolved);
   }, []);
 
-  const setTheme = (next: Theme) => {
-    setThemeState(next);
-    window.localStorage.setItem('hp-theme', next);
-    document.documentElement.setAttribute('data-theme', next);
-    document.documentElement.classList.toggle('dark', next === 'dark');
-  };
+  useEffect(() => {
+    if (preference !== 'system') return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = () => {
+      const next = mq.matches ? 'light' : 'dark';
+      setResolvedTheme(next);
+      applyRootTheme(next);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [preference]);
 
-  const toggleTheme = () => {
+  const setTheme = useCallback((next: ThemePreference) => {
+    const resolved: ResolvedTheme = next === 'system' ? getSystemTheme() : next;
+    setPreference(next);
+    setResolvedTheme(resolved);
+    applyRootTheme(resolved);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, next);
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
     setTheme(theme === 'dark' ? 'light' : 'dark');
-  };
+  }, [theme, setTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
+    <ThemeContext.Provider value={{ theme, preference, toggleTheme, setTheme }}>
       {children}
     </ThemeContext.Provider>
   );

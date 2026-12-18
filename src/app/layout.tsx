@@ -60,6 +60,21 @@ export const metadata: Metadata = {
   },
 };
 
+const themeInitScript = `
+(function() {
+  try {
+    var pref = localStorage.getItem('harsh-portfolio-theme') || localStorage.getItem('hp-theme') || 'dark';
+    var resolved = pref === 'system'
+      ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+      : (pref === 'light' ? 'light' : 'dark');
+    var root = document.documentElement;
+    root.setAttribute('data-theme', resolved);
+    if (resolved === 'dark') { root.classList.add('dark'); } else { root.classList.remove('dark'); }
+    root.style.colorScheme = resolved;
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -84,10 +99,13 @@ export default function RootLayout({
       className={`dark ${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
-      <body className="min-h-screen flex flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--text-primary)]">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[var(--accent-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#080B12]"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[var(--button-primary)] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[var(--button-primary-text)]"
         >
           Skip to main content
         </a>

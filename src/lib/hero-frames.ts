@@ -1,3 +1,17 @@
+export interface HeroSequenceVariant {
+  desktop: {
+    width: number;
+    height: number;
+    frameUrlPattern: string;
+  };
+  mobile: {
+    width: number;
+    height: number;
+    frameUrlPattern: string;
+  };
+  posterUrl: string;
+}
+
 export interface HeroFrameManifest {
   totalFrames: number;
   width: number;
@@ -5,6 +19,8 @@ export interface HeroFrameManifest {
   format: 'webp' | 'avif' | 'svg';
   posterUrl: string;
   frameUrlPattern: string;
+  dark?: HeroSequenceVariant;
+  light?: HeroSequenceVariant;
 }
 
 /**

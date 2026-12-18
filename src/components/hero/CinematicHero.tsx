@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, FileDown, Mail, Sparkles } from 'lucide-react';
 import { profile } from '@/data/profile';
+import { useTheme } from '@/components/ThemeProvider';
 import {
   buildPreloadOrder,
   calculateScrollProgress,
@@ -19,34 +20,72 @@ interface CinematicHeroProps {
 export function CinematicHero({ manifest = null }: CinematicHeroProps) {
   const containerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const frameCacheRef = useRef<Map<number, HTMLImageElement>>(new Map());
-  const currentFrameRef = useRef<number>(0);
+  const cachesRef = useRef<{
+    dark: Map<number, HTMLImageElement>;
+    light: Map<number, HTMLImageElement>;
+  }>({
+    dark: new Map(),
+    light: new Map(),
+  });
+  const progressRef = useRef<number>(0);
 
+  const { theme } = useTheme();
   const [scrollProgress, setScrollProgress] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [framesReady, setFramesReady] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [readyVersion, setReadyVersion] = useState(0);
 
-  // Respect prefers-reduced-motion
+  // Respect prefers-reduced-motion & track mobile breakpoint for lightweight frames
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mqMotion.matches);
+    const onMotionChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mqMotion.addEventListener('change', onMotionChange);
+
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile, { passive: true });
+
+    return () => {
+      mqMotion.removeEventListener('change', onMotionChange);
+      window.removeEventListener('resize', checkMobile);
+    };
   }, []);
 
-  // Progressive image-sequence preloader when manifest is present
+  // Resolve active theme's frame URL pattern and poster
+  const activeSequence = useMemo(() => {
+    if (!manifest) return null;
+    const variant = theme === 'light' ? manifest.light : manifest.dark;
+    if (variant) {
+      return {
+        pattern: isMobile ? variant.mobile.frameUrlPattern : variant.desktop.frameUrlPattern,
+        posterUrl: variant.posterUrl,
+      };
+    }
+    return {
+      pattern: manifest.frameUrlPattern,
+      posterUrl: manifest.posterUrl,
+    };
+  }, [manifest, theme, isMobile]);
+
+  // Progressive image-sequence preloader for the ACTIVE theme only (prioritizing current frame!)
   useEffect(() => {
-    if (!manifest || reducedMotion || manifest.totalFrames <= 1) return;
+    if (!manifest || !activeSequence || reducedMotion || manifest.totalFrames <= 1) return;
 
     let cancelled = false;
-    const order = buildPreloadOrder(manifest.totalFrames, 8);
-    const cache = frameCacheRef.current;
+    const cache = cachesRef.current[theme];
+    const currentIdx = progressToFrameIndex(progressRef.current, manifest.totalFrames);
+    const baseOrder = buildPreloadOrder(manifest.totalFrames, 8);
+    // Prioritize current scroll frame first so theme switches are instantaneous without flicker
+    const order = [currentIdx, ...baseOrder.filter((idx) => idx !== currentIdx)];
 
     const loadBatch = async () => {
       for (const idx of order) {
         if (cancelled) return;
-        if (cache.has(idx)) continue;
+        if (cache.has(idx)) {
+          if (idx === currentIdx) setReadyVersion((v) => v + 1);
+          continue;
+        }
 
         await new Promise<void>((resolve) => {
           const img = new Image();
@@ -54,12 +93,14 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
           img.onload = () => {
             if (!cancelled) {
               cache.set(idx, img);
-              if (idx === 0) setFramesReady(true);
+              if (idx === currentIdx || idx === 0) {
+                setReadyVersion((v) => v + 1);
+              }
             }
             resolve();
           };
           img.onerror = () => resolve();
-          img.src = getFrameUrl(manifest.frameUrlPattern, idx);
+          img.src = getFrameUrl(activeSequence.pattern, idx);
         });
       }
     };
@@ -68,9 +109,8 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
 
     return () => {
       cancelled = true;
-      cache.clear();
     };
-  }, [manifest, reducedMotion]);
+  }, [manifest, activeSequence, reducedMotion, theme]);
 
   // Scroll-controlled rAF loop (forward on scroll down, reverse on scroll up)
   useEffect(() => {
@@ -97,34 +137,38 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, rect.width, rect.height);
 
-      if (manifest && framesReady && !reducedMotion) {
-        const frameIdx = progressToFrameIndex(progress, manifest.totalFrames);
-        currentFrameRef.current = frameIdx;
+      const activeCache = cachesRef.current[theme];
 
-        // Find exact or nearest loaded frame
-        let img = frameCacheRef.current.get(frameIdx);
+      if (manifest && !reducedMotion) {
+        const frameIdx = progressToFrameIndex(progress, manifest.totalFrames);
+
+        let img = activeCache.get(frameIdx);
         if (!img) {
-          for (let offset = 1; offset < 12; offset += 1) {
-            img =
-              frameCacheRef.current.get(frameIdx - offset) ??
-              frameCacheRef.current.get(frameIdx + offset);
+          for (let offset = 1; offset < 16; offset += 1) {
+            img = activeCache.get(frameIdx - offset) ?? activeCache.get(frameIdx + offset);
             if (img) break;
           }
         }
 
-        if (img && img.complete) {
+        if (img && img.complete && img.naturalWidth > 0) {
           const scale = Math.max(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
           const drawW = img.naturalWidth * scale;
           const drawH = img.naturalHeight * scale;
-          const drawX = (rect.width - drawW) / 2;
-          const drawY = (rect.height - drawH) / 2;
+          // On portrait/narrow viewports (< 1024px), shift focus right so the right-third portrait stays framed
+          const focusX = rect.width < 1024 ? 0.72 : 0.5;
+          const drawX = (rect.width - drawW) * focusX;
+          const drawY = (rect.height - drawH) * 0.5;
           ctx.drawImage(img, drawX, drawY, drawW, drawH);
           ctx.restore();
           return;
         }
       }
 
-      // Studio-lit fallback atmospheric backdrop when portrait sequence is awaiting owner assets
+      // Theme-aware studio atmospheric fallback (never shows wrong theme's background)
+      const isLight = theme === 'light';
+      ctx.fillStyle = isLight ? '#F8FAFC' : '#080B12';
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
       const grad = ctx.createRadialGradient(
         rect.width * (0.72 - progress * 0.06),
         rect.height * 0.42,
@@ -133,24 +177,11 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
         rect.height * 0.45,
         Math.max(rect.width, rect.height) * 0.65
       );
-      grad.addColorStop(0, 'rgba(79, 140, 255, 0.24)');
-      grad.addColorStop(0.45, 'rgba(100, 233, 238, 0.08)');
-      grad.addColorStop(1, 'rgba(8, 11, 18, 0.96)');
-      ctx.fillStyle = '#080B12';
-      ctx.fillRect(0, 0, rect.width, rect.height);
+      grad.addColorStop(0, isLight ? 'rgba(37, 99, 235, 0.12)' : 'rgba(79, 140, 255, 0.24)');
+      grad.addColorStop(0.45, isLight ? 'rgba(8, 145, 178, 0.05)' : 'rgba(100, 233, 238, 0.08)');
+      grad.addColorStop(1, isLight ? 'rgba(248, 250, 252, 0.96)' : 'rgba(8, 11, 18, 0.96)');
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, rect.width, rect.height);
-
-      // Subtle architectural grid lines reacting to scroll
-      ctx.strokeStyle = 'rgba(79, 140, 255, 0.08)';
-      ctx.lineWidth = 1;
-      const shift = progress * 48;
-      for (let x = 0; x < rect.width; x += 64) {
-        ctx.beginPath();
-        ctx.moveTo(x - (shift % 64), 0);
-        ctx.lineTo(x - (shift % 64), rect.height);
-        ctx.stroke();
-      }
       ctx.restore();
     };
 
@@ -163,12 +194,13 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
         const rect = container.getBoundingClientRect();
         const scrollable = Math.max(1, container.offsetHeight - window.innerHeight);
         const progress = calculateScrollProgress(-rect.top, 0, scrollable);
+        progressRef.current = progress;
         setScrollProgress(progress);
         drawFrame(progress);
       });
     };
 
-    drawFrame(0);
+    drawFrame(progressRef.current);
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll, { passive: true });
 
@@ -177,13 +209,14 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
     };
-  }, [manifest, framesReady, reducedMotion]);
+  }, [manifest, reducedMotion, theme, readyVersion]);
 
   return (
     <section
+      id="home"
       ref={containerRef}
       aria-label="Cinematic Hero"
-      className="relative min-h-[135vh] sm:min-h-[155vh] bg-[#080B12] text-[#F4F5F7]"
+      className="relative min-h-[135vh] sm:min-h-[155vh] bg-[var(--background)] text-[var(--text-primary)] scroll-mt-16"
     >
       <div className="sticky top-0 h-[100svh] w-full overflow-hidden flex items-center">
         {/* Background Canvas Sequence */}
@@ -193,53 +226,85 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
           className="absolute inset-0 h-full w-full object-cover"
         />
 
-        {/* Left-side editorial contrast scrim */}
+        {/* Reduced-motion static poster fallback */}
+        {reducedMotion && activeSequence?.posterUrl && (
+          <img
+            src={activeSequence.posterUrl}
+            alt="Harsh Poshiya studio portrait"
+            className="absolute inset-0 h-full w-full object-cover object-[68%_center] md:object-center"
+          />
+        )}
+
+        {/* Seamless left-side typography scrim (stronger on narrow screens for crisp text contrast) */}
         <div
           aria-hidden="true"
-          className="absolute inset-0 bg-gradient-to-r from-[#080B12] via-[#080B12]/85 to-transparent sm:w-3/4"
+          className="absolute inset-0 md:w-3/5 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, var(--hero-scrim-start) 0%, var(--hero-scrim-mid) 68%, transparent 100%)',
+          }}
+        />
+
+        {/* Seamless top & bottom edge feathering so hero transitions invisibly into navbar and #about */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-16 pointer-events-none"
+          style={{
+            background: 'linear-gradient(to bottom, var(--hero-edge-gradient), transparent)',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
+          style={{
+            background: 'linear-gradient(to top, var(--hero-edge-gradient), transparent)',
+          }}
         />
 
         {/* Accessible HTML Hero Content */}
         <div className="relative z-10 mx-auto w-full max-w-6xl px-5 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#202B3C] bg-[#101622]/90 px-3.5 py-1.5 text-xs font-medium text-[#64E9EE]">
+            <div
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] px-3.5 py-1.5 text-xs font-medium text-[var(--accent-secondary)] backdrop-blur-sm"
+              style={{ backgroundColor: 'var(--hero-badge-bg)' }}
+            >
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{profile.availability.status}</span>
             </div>
 
-            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[0.95] text-[#F4F5F7]">
+            <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[0.95] text-[var(--text-primary)]">
               HARSH
               <br />
-              POSHIYA<span className="text-[#4F8CFF]">.</span>
+              POSHIYA<span className="text-[var(--accent)]">.</span>
             </h1>
 
             <div className="space-y-2">
-              <p className="text-xl sm:text-2xl font-medium text-[#4F8CFF]">
+              <p className="text-xl sm:text-2xl font-semibold text-[var(--accent)]">
                 {profile.headline}
               </p>
-              <p className="text-base sm:text-lg text-[#A7B0C0] max-w-xl">
+              <p className="text-base sm:text-lg text-[var(--text-secondary)] max-w-xl">
                 {profile.tagline} MCA @ GLS University · Building AI systems, full-stack platforms, and open-source developer tools.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Link
-                href="/projects"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#4F8CFF] px-5 py-3 text-sm font-semibold text-[#080B12] hover:bg-[#6aa0ff] transition-colors"
+                href="/#projects"
+                className="inline-flex items-center gap-2 rounded-xl bg-[var(--button-primary)] px-5 py-3 text-sm font-semibold text-[var(--button-primary-text)] hover:bg-[var(--accent-hover)] transition-colors shadow-sm"
               >
                 Explore My Work
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 href="/resume"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#202B3C] bg-[#101622]/90 px-5 py-3 text-sm font-semibold text-[#F4F5F7] hover:border-[#4F8CFF] transition-colors"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--button-secondary)] px-5 py-3 text-sm font-semibold text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors"
               >
                 <FileDown className="h-4 w-4" aria-hidden="true" />
                 View Resume
               </Link>
               <Link
-                href="/contact"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#202B3C] bg-transparent px-5 py-3 text-sm font-semibold text-[#A7B0C0] hover:text-[#F4F5F7] hover:border-[#64E9EE] transition-colors"
+                href="/#contact"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--hero-badge-bg)] px-5 py-3 text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent-secondary)] transition-colors"
               >
                 <Mail className="h-4 w-4" aria-hidden="true" />
                 Contact Me
@@ -247,11 +312,11 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
             </div>
 
             {/* Subtle scroll-progress telemetry */}
-            <div className="pt-4 flex items-center gap-3 text-xs font-mono text-[#A7B0C0]/80">
+            <div className="pt-4 flex items-center gap-3 text-xs font-mono text-[var(--text-muted)]">
               <span>SCROLL SEQUENCE</span>
-              <div className="h-1 w-28 rounded-full bg-[#202B3C] overflow-hidden">
+              <div className="h-1 w-28 rounded-full bg-[var(--border)] overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-[#4F8CFF] to-[#64E9EE] transition-[width] duration-75"
+                  className="h-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] transition-[width] duration-75"
                   style={{ width: `${Math.round(scrollProgress * 100)}%` }}
                 />
               </div>
@@ -259,28 +324,7 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
             </div>
           </div>
 
-          {/* Right-side studio portrait frame (placeholder until approved portrait sequence is loaded) */}
-          <div className="hidden lg:flex lg:col-span-5 justify-end">
-            {!manifest && (
-              <div className="relative w-full max-w-sm rounded-2xl border border-[#202B3C] bg-[#101622]/75 p-6 backdrop-blur-sm space-y-4">
-                <div className="flex items-center justify-between text-xs font-mono text-[#64E9EE]">
-                  <span>STUDIO PORTRAIT SLOT</span>
-                  <span>16:9 CANVAS READY</span>
-                </div>
-                <div className="aspect-[4/5] rounded-xl border border-dashed border-[#202B3C] bg-gradient-to-b from-[#151D2A] to-[#080B12] flex flex-col items-center justify-center p-6 text-center space-y-3">
-                  <div className="h-16 w-16 rounded-2xl bg-[#4F8CFF]/15 border border-[#4F8CFF]/40 flex items-center justify-center text-xl font-bold text-[#4F8CFF]">
-                    HP
-                  </div>
-                  <p className="text-sm font-medium text-[#F4F5F7]">
-                    Awaiting Approved Portrait Sequence
-                  </p>
-                  <p className="text-xs text-[#A7B0C0] leading-relaxed">
-                    Run <code className="text-[#64E9EE]">node scripts/process-hero-frames.mjs</code> on your approved Google Flow portrait video to activate 90–150 WebP scroll frames.
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
+          <div className="hidden lg:block lg:col-span-5" aria-hidden="true" />
         </div>
       </div>
     </section>

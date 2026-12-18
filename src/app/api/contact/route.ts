@@ -19,6 +19,10 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
+function stripHeaderNewlines(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
+}
+
 export async function POST(request: NextRequest) {
   const ip =
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -27,8 +31,12 @@ export async function POST(request: NextRequest) {
 
   if (!checkRateLimit(ip)) {
     return NextResponse.json(
-      { delivered: false, error: 'Too many requests. Please try again in a few minutes.' },
-      { status: 429 }
+      {
+        delivered: false,
+        code: 'RATE_LIMITED',
+        error: 'Too many requests. Please wait a few minutes before retrying.',
+      },
+      { status: 429, headers: { 'Retry-After': '600' } }
     );
   }
 
@@ -37,7 +45,7 @@ export async function POST(request: NextRequest) {
     body = await request.json();
   } catch {
     return NextResponse.json(
-      { delivered: false, error: 'Invalid JSON request payload.' },
+      { delivered: false, code: 'BAD_REQUEST', error: 'Invalid request payload.' },
       { status: 400 }
     );
   }
@@ -47,6 +55,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         delivered: false,
+        code: 'VALIDATION_ERROR',
         error: parsed.error.issues[0]?.message || 'Validation failed.',
       },
       { status: 400 }
@@ -54,11 +63,11 @@ export async function POST(request: NextRequest) {
   }
 
   const clean = {
-    name: sanitizeText(parsed.data.name),
-    email: sanitizeText(parsed.data.email),
-    subject: sanitizeText(parsed.data.subject),
+    name: stripHeaderNewlines(sanitizeText(parsed.data.name)),
+    email: stripHeaderNewlines(sanitizeText(parsed.data.email)),
+    subject: stripHeaderNewlines(sanitizeText(parsed.data.subject)),
     inquiryType: parsed.data.inquiryType,
-    company: sanitizeText(parsed.data.company || ''),
+    company: stripHeaderNewlines(sanitizeText(parsed.data.company || '')),
     message: sanitizeText(parsed.data.message),
   };
 
@@ -70,16 +79,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         delivered: false,
+        code: 'CONFIGURATION_ERROR',
         error:
-          'Automated email transport is not yet configured (RESEND_API_KEY missing). Please use the direct email link below.',
+          'Automated email delivery is currently unavailable. Please use the direct email option below.',
       },
       { status: 503 }
     );
   }
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+
   try {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
+      signal: controller.signal,
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
         'Content-Type': 'application/json',
@@ -102,11 +116,14 @@ export async function POST(request: NextRequest) {
       }),
     });
 
+    clearTimeout(timeout);
+
     if (!res.ok) {
       return NextResponse.json(
         {
           delivered: false,
-          error: 'Email service rejected the delivery. Please email harshposhiya92@gmail.com directly.',
+          code: 'PROVIDER_ERROR',
+          error: 'Email delivery service could not accept the message. Please try again or email directly.',
         },
         { status: 502 }
       );
@@ -114,15 +131,21 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       delivered: true,
-      message: 'Thank you! Your inquiry has been delivered to Harsh Poshiya.',
+      accepted: true,
+      message: 'Your inquiry has been accepted for delivery to Harsh Poshiya.',
     });
-  } catch {
+  } catch (err) {
+    clearTimeout(timeout);
+    const isTimeout = err instanceof Error && err.name === 'AbortError';
     return NextResponse.json(
       {
         delivered: false,
-        error: 'Unable to reach email service. Please email harshposhiya92@gmail.com directly.',
+        code: isTimeout ? 'TIMEOUT' : 'NETWORK_ERROR',
+        error: isTimeout
+          ? 'The email service timed out. Your message is preserved — please retry.'
+          : 'Unable to reach the email service. Please retry or use direct email.',
       },
-      { status: 502 }
+      { status: 504 }
     );
   }
 }

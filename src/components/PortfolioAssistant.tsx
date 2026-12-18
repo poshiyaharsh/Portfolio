@@ -188,7 +188,7 @@ export function PortfolioAssistant() {
             <div
               className={`max-w-[88%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
                 m.role === 'user'
-                  ? 'bg-[var(--accent-primary)] text-[#080B12] font-medium'
+                  ? 'bg-[var(--button-primary)] text-[var(--button-primary-text)] font-medium'
                   : 'bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
               }`}
             >
@@ -230,7 +230,7 @@ export function PortfolioAssistant() {
         />
         <button
           type="submit"
-          className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-primary)] px-4 py-2.5 text-sm font-semibold text-[#080B12] hover:opacity-90 transition-opacity"
+          className="inline-flex items-center gap-2 rounded-xl bg-[var(--button-primary)] px-4 py-2.5 text-sm font-semibold text-[var(--button-primary-text)] hover:bg-[var(--accent-hover)] transition-colors"
         >
           <Send className="h-4 w-4" aria-hidden="true" />
           <span className="hidden sm:inline">Ask</span>
