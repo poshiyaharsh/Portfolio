@@ -38,12 +38,14 @@ export function CinematicHero({ manifest = null }: CinematicHeroProps) {
   // Respect prefers-reduced-motion & track mobile breakpoint for lightweight frames
   useEffect(() => {
     const mqMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setReducedMotion(mqMotion.matches);
     const onMotionChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
     mqMotion.addEventListener('change', onMotionChange);
 
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
+    queueMicrotask(() => {
+      setReducedMotion(mqMotion.matches);
+      checkMobile();
+    });
     window.addEventListener('resize', checkMobile, { passive: true });
 
     return () => {

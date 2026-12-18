@@ -26,7 +26,6 @@ export function useScrollSpy({
 
   useEffect(() => {
     if (!enabled || sectionIds.length === 0) {
-      setActiveId(null);
       return;
     }
 
@@ -80,7 +79,7 @@ export function useScrollSpy({
       if (el) observer.observe(el);
     }
 
-    computeActive();
+    scheduleUpdate();
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate, { passive: true });
 
@@ -92,5 +91,5 @@ export function useScrollSpy({
     };
   }, [enabled, sectionIds, headerOffset]);
 
-  return { activeId, lockToSection };
+  return { activeId: enabled ? activeId : null, lockToSection };
 }

@@ -2,9 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/portfolio-v2]
+    branches: [main, feature/portfolio-v2, release/portfolio-v2]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   verify:

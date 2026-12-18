@@ -111,9 +111,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     );
   }, [items, query]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query, open]);
+  // Reset activeIndex when query changes via input handler instead of synchronous effect
 
   useEffect(() => {
     if (!open) return;
@@ -158,7 +156,10 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
             type="text"
             autoFocus
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
             placeholder="Search pages, projects, technologies, or actions..."
             aria-label="Search commands"
             className="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"

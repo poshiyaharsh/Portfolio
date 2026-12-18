@@ -1,11 +1,13 @@
 import type { MetadataRoute } from 'next';
 
 export default function robots(): MetadataRoute.Robots {
+  const isPreview = process.env.VERCEL_ENV === 'preview';
+
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
+      ...(isPreview ? { disallow: '/' } : { allow: '/' }),
     },
-    sitemap: 'https://harshposhiya.tech/sitemap.xml',
+    sitemap: isPreview ? undefined : 'https://harshposhiya.tech/sitemap.xml',
   };
 }

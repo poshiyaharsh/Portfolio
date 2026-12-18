@@ -48,9 +48,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const initialResolved: ResolvedTheme =
       initialPref === 'system' ? getSystemTheme() : initialPref;
 
-    setPreference(initialPref);
-    setResolvedTheme(initialResolved);
     applyRootTheme(initialResolved);
+    queueMicrotask(() => {
+      setPreference(initialPref);
+      setResolvedTheme(initialResolved);
+    });
   }, []);
 
   useEffect(() => {

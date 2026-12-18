@@ -15,6 +15,20 @@ export type ProjectCategory =
   | 'UI/UX & Frontend'
   | 'Academic';
 
+export type CardVariant =
+  | 'featured-large'
+  | 'developer-tool'
+  | 'award-highlight'
+  | 'wide-horizontal'
+  | 'compact-supporting';
+
+export type ProjectIconName = 'sprout' | 'terminal' | 'brain' | 'building' | 'trophy' | 'box';
+
+export interface ProjectMetric {
+  label: string;
+  value: string;
+}
+
 export interface ProjectCaseStudy {
   slug: string;
   name: string;
@@ -24,6 +38,16 @@ export interface ProjectCaseStudy {
   status: ProjectStatus;
   featured: boolean;
   featuredOrder: number;
+  cardVariant?: CardVariant;
+  iconName?: ProjectIconName;
+  accentColor?: string;
+  verifiedMetrics?: ProjectMetric[];
+  achievement?: string;
+  command?: string;
+  packageLabel?: string;
+  coverImage?: string;
+  altText?: string;
+  focalPoint?: string;
   techStack: string[];
   githubUrl: string;
   demoUrl?: string;
@@ -48,7 +72,14 @@ export const projects: ProjectCaseStudy[] = [
     status: 'Live',
     featured: true,
     featuredOrder: 1,
-    techStack: ['Python', 'Machine Learning', 'RAG', 'React', 'PostgreSQL', 'Playwright', 'Docker', 'Vercel'],
+    cardVariant: 'featured-large',
+    iconName: 'sprout',
+    accentColor: '#22C55E',
+    verifiedMetrics: [
+      { value: '22 Crops', label: 'ML dataset scope' },
+      { value: '23 Locales', label: '3 Ready (en/hi/gu) · 20 Beta' },
+    ],
+    techStack: ['React', 'TypeScript', 'Django', 'Python', 'Machine Learning'],
     githubUrl: 'https://github.com/poshiyaharsh/KRISHISETU-AI',
     demoUrl: 'https://krishisetu-ai-gamma.vercel.app/',
     year: '2026',
@@ -81,7 +112,12 @@ export const projects: ProjectCaseStudy[] = [
     status: 'Open Source',
     featured: true,
     featuredOrder: 2,
-    techStack: ['TypeScript', 'Node.js', 'CLI', 'Vitest', 'GitHub Actions', 'npm'],
+    cardVariant: 'developer-tool',
+    iconName: 'terminal',
+    accentColor: '#4F8CFF',
+    packageLabel: '@harshposhiya/stackdoctor · v0.2.0',
+    command: 'npx @harshposhiya/stackdoctor scan',
+    techStack: ['TypeScript', 'Node.js', 'npm', 'Vitest'],
     githubUrl: 'https://github.com/poshiyaharsh/StackDoctor',
     npmUrl: 'https://www.npmjs.com/package/@harshposhiya/stackdoctor',
     year: '2026',
@@ -114,7 +150,11 @@ export const projects: ProjectCaseStudy[] = [
     status: 'Completed',
     featured: true,
     featuredOrder: 3,
-    techStack: ['Node.js', 'Express.js', 'EJS', 'MongoDB', 'Gemini API', 'Groq'],
+    cardVariant: 'award-highlight',
+    iconName: 'brain',
+    accentColor: '#A78BFA',
+    achievement: 'Cybershadez 2026 — Second Prize',
+    techStack: ['Express.js', 'MongoDB', 'Gemini', 'Groq'],
     githubUrl: 'https://github.com/poshiyaharsh/Hackathon_Idea_Generator_Agent',
     year: '2026',
     problem:
@@ -146,7 +186,10 @@ export const projects: ProjectCaseStudy[] = [
     status: 'Completed',
     featured: true,
     featuredOrder: 4,
-    techStack: ['React', 'Django REST Framework', 'Python', 'MySQL', 'REST API'],
+    cardVariant: 'wide-horizontal',
+    iconName: 'building',
+    accentColor: '#D4A574',
+    techStack: ['React', 'Django', 'MySQL'],
     githubUrl: 'https://github.com/poshiyaharsh/StayHive',
     year: '2026',
     problem:
@@ -178,7 +221,10 @@ export const projects: ProjectCaseStudy[] = [
     status: 'Completed',
     featured: true,
     featuredOrder: 5,
-    techStack: ['C#', 'ASP.NET Core 8', 'SQL', 'Docker', 'Role-Based Auth'],
+    cardVariant: 'compact-supporting',
+    iconName: 'trophy',
+    accentColor: '#22D3EE',
+    techStack: ['ASP.NET Core', 'SQL Server', 'SignalR'],
     githubUrl: 'https://github.com/poshiyaharsh/clutch',
     year: '2026',
     problem:
@@ -209,7 +255,10 @@ export const projects: ProjectCaseStudy[] = [
     status: 'Experimental',
     featured: true,
     featuredOrder: 6,
-    techStack: ['TypeScript', 'Three.js', 'Vite', 'Vitest', 'WebGL'],
+    cardVariant: 'compact-supporting',
+    iconName: 'box',
+    accentColor: '#A3B18A',
+    techStack: ['Three.js', 'TypeScript', 'Vite'],
     githubUrl: 'https://github.com/poshiyaharsh/Moonshine-Money',
     year: '2026',
     problem:

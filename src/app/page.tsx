@@ -7,7 +7,6 @@ import {
   Award,
   BriefcaseBusiness,
   Code2,
-  ExternalLink,
   Github,
   GraduationCap,
   Linkedin,
@@ -17,6 +16,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { CinematicHero } from '@/components/hero/CinematicHero';
+import { ProjectMosaic } from '@/components/projects/ProjectMosaic';
 import { SkillsEcosystem } from '@/components/SkillsEcosystem';
 import { PortfolioAssistant } from '@/components/PortfolioAssistant';
 import { ContactForm } from '@/components/ContactForm';
@@ -85,90 +85,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 3. Featured Projects (#projects) */}
-      <section id="projects" className="mx-auto max-w-6xl px-4 sm:px-6 py-16 space-y-8 scroll-mt-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-mono uppercase tracking-wider text-[var(--accent-secondary)]">
-              02 / Selected Work
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold mt-2">Featured Case Studies</h2>
-          </div>
-          <Link
-            href="/projects"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--accent)] hover:underline"
-          >
-            Explore All Projects
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {featuredProjects.map((project, idx) => (
-            <article
-              key={project.slug}
-              className={`studio-card p-6 flex flex-col justify-between gap-5 ${
-                idx === 0 ? 'lg:col-span-2' : ''
-              }`}
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between gap-2 text-xs font-mono">
-                  <span className="text-[var(--accent-secondary)]">{project.category}</span>
-                  <span className="rounded-full border border-[var(--border)] bg-[var(--background-secondary)] px-2.5 py-0.5 text-[var(--text-secondary)]">
-                    {project.status}
-                  </span>
-                </div>
-                <h3 className="text-xl font-bold text-[var(--text-primary)]">{project.name}</h3>
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-                  {project.summary}
-                </p>
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {project.techStack.slice(0, 5).map((tech) => (
-                    <span
-                      key={tech}
-                      className="rounded-md bg-[var(--background-secondary)] px-2 py-0.5 text-xs font-mono text-[var(--text-secondary)]"
-                    >
-                      {tech}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between pt-4 border-t border-[var(--border)] text-sm">
-                <Link
-                  href={`/projects/${project.slug}`}
-                  className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)] hover:underline"
-                >
-                  Read Case Study
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <div className="flex items-center gap-3 text-[var(--text-secondary)]">
-                  {project.demoUrl && (
-                    <a
-                      href={project.demoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${project.name} live demo`}
-                      className="hover:text-[var(--text-primary)]"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
-                  )}
-                  <a
-                    href={project.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`${project.name} GitHub repository`}
-                    className="hover:text-[var(--text-primary)]"
-                  >
-                    <Github className="h-4 w-4" />
-                  </a>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      {/* 3. Asymmetric Bento Grid Project Showcase (#projects) */}
+      <ProjectMosaic projects={featuredProjects} />
 
       {/* 4. Interactive Technical Capabilities (#skills) */}
       <section id="skills" className="mx-auto max-w-6xl px-4 sm:px-6 py-16 space-y-8 scroll-mt-20">
